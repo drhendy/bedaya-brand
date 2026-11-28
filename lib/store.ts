@@ -9,6 +9,7 @@
 
 import { PRODUCTS, PROJECTS, type Order, type Product, type Project } from "./data";
 import { getSupabase, supabaseConfigured } from "./supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export { supabaseConfigured };
 
@@ -29,6 +30,8 @@ function toProject(row: Record<string, unknown>): Project {
     id: String(row.id),
     name: String(row.name),
     owner: String(row.owner),
+    ownerId: row.owner_id ? String(row.owner_id) : undefined,
+    phone: row.phone ? String(row.phone) : undefined,
     category: String(row.category ?? "عام"),
     story: String(row.story ?? ""),
     why: String(row.why ?? ""),
@@ -46,6 +49,7 @@ function toProduct(row: Record<string, unknown>): Product {
     id: String(row.id),
     projectId: String(row.projectId),
     name: String(row.name),
+    ownerId: row.owner_id ? String(row.owner_id) : undefined,
     type: row.type === "service" ? "service" : "product",
     retailPrice: Number(row.retailPrice ?? 0),
     wholesalePrice: Number(row.wholesalePrice ?? 0),
@@ -59,6 +63,8 @@ function toOrder(row: Record<string, unknown>): Order {
     id: String(row.id),
     productId: String(row.productId),
     buyerName: String(row.buyerName),
+    buyerPhone: row.buyer_phone ? String(row.buyer_phone) : undefined,
+    note: row.note ? String(row.note) : undefined,
     qty: Number(row.qty ?? 1),
     kind: row.kind === "wholesale" ? "wholesale" : "retail",
     status: (["new", "preparing", "shipped", "delivered"].includes(String(row.status))
@@ -88,8 +94,8 @@ export const store = {
     return data ? toProject(data as Record<string, unknown>) : undefined;
   },
 
-  async addProject(p: Project): Promise<Project> {
-    const sb = getSupabase();
+  async addProject(p: Project, authedSb?: SupabaseClient): Promise<Project> {
+    const sb = authedSb ?? getSupabase();
     if (!sb) {
       db.projects.push(p);
       return p;
@@ -100,6 +106,8 @@ export const store = {
         id: p.id,
         name: p.name,
         owner: p.owner,
+        owner_id: p.ownerId ?? null,
+        phone: p.phone ?? null,
         category: p.category,
         story: p.story,
         why: p.why,
@@ -128,8 +136,8 @@ export const store = {
     return (data as Record<string, unknown>[]).map(toProduct);
   },
 
-  async addProduct(p: Product): Promise<Product> {
-    const sb = getSupabase();
+  async addProduct(p: Product, authedSb?: SupabaseClient): Promise<Product> {
+    const sb = authedSb ?? getSupabase();
     if (!sb) {
       db.products.push(p);
       return p;
@@ -140,6 +148,7 @@ export const store = {
         id: p.id,
         projectId: p.projectId,
         name: p.name,
+        owner_id: p.ownerId ?? null,
         type: p.type,
         retailPrice: p.retailPrice,
         wholesalePrice: p.wholesalePrice,
@@ -175,6 +184,8 @@ export const store = {
         id: o.id,
         productId: o.productId,
         buyerName: o.buyerName,
+        buyer_phone: o.buyerPhone ?? null,
+        note: o.note ?? null,
         qty: o.qty,
         kind: o.kind,
         status: o.status,
@@ -185,4 +196,37 @@ export const store = {
     if (error) throw new Error(`Supabase: تعذّرت إضافة الطلب (${error.message})`);
     return toOrder(data as Record<string, unknown>);
   },
+  async listProjectsByOwner(ownerId: string): Promise<Project[]> {
+    const all = await this.listProjects();
+    return all.filter((p) => p.ownerId === ownerId);
+  },
+
+  async listProductsByOwner(ownerId: string): Promise<Product[]> {
+    const all = await this.listProducts();
+    return all.filter((p) => p.ownerId === ownerId);
+  },
+
+  /** حذف مشروع — يتم بعميل المستخدم المصدّق، وسياسات RLS تسمح به
+   *  لصاحب المشروع أو للمشرف فقط. */
+  async deleteProject(id: string, authedSb?: SupabaseClient): Promise<void> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) {
+      db.projects = db.projects.filter((p) => p.id !== id);
+      db.products = db.products.filter((p) => p.projectId !== id);
+      return;
+    }
+    const { error } = await sb.from("projects").delete().eq("id", id);
+    if (error) throw new Error(`Supabase: تعذّر حذف المشروع (${error.message})`);
+  },
+
+  async deleteProduct(id: string, authedSb?: SupabaseClient): Promise<void> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) {
+      db.products = db.products.filter((p) => p.id !== id);
+      return;
+    }
+    const { error } = await sb.from("products").delete().eq("id", id);
+    if (error) throw new Error(`Supabase: تعذّر حذف المنتج (${error.message})`);
+  },
+
 };

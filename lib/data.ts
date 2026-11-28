@@ -7,6 +7,10 @@ export interface Project {
   id: string;
   name: string;
   owner: string;
+  /** معرّف حساب صاحب المشروع في Supabase Auth — يربط المشروع بصفحته الخاصة. */
+  ownerId?: string;
+  /** تليفون التواصل مع صاحب المشروع — اختياري، ويظهر فقط لو صاحبه وافق على عرضه. */
+  phone?: string;
   category: string;
   story: string;
   why: string;
@@ -22,6 +26,8 @@ export interface Product {
   id: string;
   projectId: string;
   name: string;
+  /** معرّف حساب صاحب المنتج/الخدمة — يربطه بصفحته الخاصة. */
+  ownerId?: string;
   type: "product" | "service";
   retailPrice: number;
   wholesalePrice: number;
@@ -33,6 +39,10 @@ export interface Order {
   id: string;
   productId: string;
   buyerName: string;
+  /** تليفون المشتري — يصل لصاحب المنتج مع الطلب ليرد عليه. */
+  buyerPhone?: string;
+  /** ملاحظة المشتري مع الطلب. */
+  note?: string;
   qty: number;
   kind: "retail" | "wholesale";
   status: "new" | "preparing" | "shipped" | "delivered";

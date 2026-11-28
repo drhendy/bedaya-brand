@@ -1,10 +1,22 @@
+// النشر يتطلب حساباً مسجّلاً — من دون دخول يُحوَّل المستخدم لصفحة الدخول.
+// السعر إجباري، والتليفون اختياري ويظهر فقط لو وافق العارض على عرضه.
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PROJECT_IDEAS, PROJECT_IDEAS_COUNT } from "@/lib/data";
+import { getBrowserClient } from "@/lib/auth-browser";
 
 const OTHER = "مشروع آخر — نشاط/خدمة مش موجودة في القائمة";
 
 export default function Publish() {
+  const router = useRouter();
+  useEffect(() => {
+    const sb = getBrowserClient();
+    if (!sb) return;
+    sb.auth.getSession().then(({ data }) => {
+      if (!data.session) router.push("/login?next=/publish");
+    });
+  }, [router]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [customName, setCustomName] = useState("");
@@ -15,6 +27,7 @@ export default function Publish() {
   const [offerType, setOfferType] = useState<"product" | "service">("service");
   const [offerDescription, setOfferDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
 
   const ideas = useMemo(() => {
@@ -27,7 +40,9 @@ export default function Publish() {
     e.preventDefault();
     const finalName = selected === OTHER ? customName : selected;
     if (!finalName || !name) { setMessage("اكتب اسم المشروع واسم صاحبه."); return; }
-    const res = await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: finalName, owner: name, story, ...(university.trim() ? { university: university.trim() } : {}) }) });
+    if (!price || Number(price) <= 0) { setMessage("السعر إجباري — اكتب سعر التجزئة بالجنيه."); return; }
+    const res = await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: finalName, owner: name, story, phone: phone.trim() || undefined, ...(university.trim() ? { university: university.trim() } : {}) }) });
+    if (res.status === 401) { setMessage("سجّل الدخول أولاً من صفحة الدخول، ثم انشر مشروعك."); return; }
     if (!res.ok) { setMessage("حدث خطأ أثناء النشر، حاول مرة أخرى."); return; }
     const data = await res.json();
     const projectId = data?.project?.id;
@@ -76,8 +91,13 @@ export default function Publish() {
           <textarea value={offerDescription} onChange={(e) => setOfferDescription(e.target.value)} placeholder="اكتب وصف نشاطك أو خدمتك — مثلاً تصميم شعار وهوية بصرية" className="block w-full border rounded px-3 py-2 mt-1" rows={3} />
         </div>
         <div>
-          <label className="font-bold">السعر (تجزئة، جنيه — اختياري)</label>
-          <input type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="مثلاً 500" className="block w-full border rounded px-3 py-2 mt-1" />
+          <label className="font-bold">السعر (تجزئة، جنيه — إجباري)</label>
+          <input type="number" min="1" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="مثلاً 500" className="block w-full border rounded px-3 py-2 mt-1" required />
+        </div>
+        <div>
+          <label className="font-bold">تليفون التواصل (اختياري — يظهر للناس فقط لو كتبته)</label>
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="مثلاً 01xxxxxxxxx" className="block w-full border rounded px-3 py-2 mt-1" />
+          <p className="text-sm text-gray-600 mt-1">لو ما كتبتش تليفون، المشتري يطلب من نموذج الطلب وتوصلك رسالته في صفحتك.</p>
         </div>
         <div>
           <label className="flex items-center gap-2 font-bold">

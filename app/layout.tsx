@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Header from "@/components/Header";
+import AuthNav from "@/components/AuthNav";
 import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ar" dir="rtl">
       <body className="bg-white text-gray-900">
         <Header />
+        <AuthNav />
         <main className="max-w-6xl mx-auto px-4 py-6">{children}</main>
         <Footer />
       </body>

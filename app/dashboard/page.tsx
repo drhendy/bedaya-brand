@@ -1,0 +1,115 @@
+// صفحتي — لوحة تحكم كل مستخدم: مشروعاته ومنتجاته والطلبات الواصلة له.
+// لا يراها إلا صاحب الحساب نفسه.
+
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { store } from "@/lib/store";
+import { getCurrentUser, getAuthServerClient } from "@/lib/auth";
+import { deleteProjectAction, deleteProductAction, signOutAction } from "@/lib/actions";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function Dashboard() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const myProjects = await store.listProjectsByOwner(user.id);
+  const myProducts = await store.listProductsByOwner(user.id);
+  const myProductIds = new Set(myProducts.map((p) => p.id));
+  const allOrders = await store.listOrders();
+  const myOrders = allOrders.filter((o) => myProductIds.has(o.productId));
+
+  // حفظ بيانات الملف الشخصي (للعرض مستقبلاً) — لا يوقف الصفحة لو فشل.
+  const sb = getAuthServerClient();
+  if (sb) {
+    await sb.from("profiles").upsert(
+      { id: user.id, email: user.email ?? "", display_name: user.user_metadata?.display_name ?? "" },
+      { onConflict: "id" }
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 flex-wrap">
+        <h1 className="text-3xl font-bold">صفحتي</h1>
+        <span className="text-sm text-gray-600">{user.email}</span>
+        <form action={signOutAction} className="mr-auto">
+          <button className="border rounded px-3 py-1 text-sm">تسجيل الخروج</button>
+        </form>
+      </div>
+      <p className="mt-2 text-gray-600">
+        من هنا تدير شغلك على المنصة: مشروعاتك ومنتجاتك، والطلبات اللي وصلتك من المشترين.
+      </p>
+      <div className="mt-4">
+        <Link href="/publish" className="inline-block bg-brand-green text-white px-5 py-2 rounded">
+          + انشر مشروعاً أو منتجاً جديداً
+        </Link>
+      </div>
+
+      <h2 className="text-2xl font-bold mt-8 mb-3">مشروعاتي ({myProjects.length})</h2>
+      {myProjects.length === 0 ? (
+        <p className="text-gray-600">لسه ما نشرت مشروعات — ابدأ من زر النشر فوق.</p>
+      ) : (
+        <div className="grid md:grid-cols-3 gap-4">
+          {myProjects.map((p) => (
+            <article key={p.id} className="border rounded-xl p-4">
+              <h3 className="font-bold">{p.name}</h3>
+              <p className="text-sm text-gray-600">{p.category}</p>
+              <p className="text-sm mt-1">التمويل: {p.fundingRaised} / {p.fundingGoal} جنيه</p>
+              <div className="flex gap-2 mt-3">
+                <Link href={`/projects/${p.id}`} className="text-sm text-brand-green underline">عرض</Link>
+                <form action={deleteProjectAction}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <button className="text-sm text-red-600 underline">حذف</button>
+                </form>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <h2 className="text-2xl font-bold mt-8 mb-3">منتجاتي وخدماتي ({myProducts.length})</h2>
+      {myProducts.length === 0 ? (
+        <p className="text-gray-600">لسه ما نشرت منتجات أو خدمات.</p>
+      ) : (
+        <div className="grid md:grid-cols-3 gap-4">
+          {myProducts.map((pr) => (
+            <article key={pr.id} className="border rounded-xl p-4">
+              <h3 className="font-bold">{pr.name}</h3>
+              <p className="text-sm text-gray-600">{pr.type === "service" ? "خدمة" : "منتج"}</p>
+              <p className="text-sm mt-1">تجزئة: {pr.retailPrice} جنيه — جملة: {pr.wholesalePrice} جنيه</p>
+              <form action={deleteProductAction} className="mt-2">
+                <input type="hidden" name="id" value={pr.id} />
+                <button className="text-sm text-red-600 underline">حذف</button>
+              </form>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <h2 className="text-2xl font-bold mt-8 mb-3">الطلبات الواصلة لي ({myOrders.length})</h2>
+      <p className="text-sm text-gray-600 mb-3">
+        دي طلبات المشترين على منتجاتك — تواصل معهم على التليفون اللي سابوه في الطلب.
+      </p>
+      {myOrders.length === 0 ? (
+        <p className="text-gray-600">لسه ما وصلك طلبات.</p>
+      ) : (
+        <div className="space-y-3">
+          {myOrders.map((o) => {
+            const pr = myProducts.find((p) => p.id === o.productId);
+            return (
+              <article key={o.id} className="border rounded-xl p-4">
+                <h3 className="font-bold">{pr?.name ?? o.productId}</h3>
+                <p className="text-sm mt-1">المشتري: {o.buyerName} {o.buyerPhone ? `— تليفون: ${o.buyerPhone}` : ""}</p>
+                <p className="text-sm">الكمية: {o.qty} — {o.kind === "wholesale" ? "جملة" : "تجزئة"} — الحالة: {o.status}</p>
+                {o.note && <p className="text-sm mt-1">ملاحظة: {o.note}</p>}
+                <p className="text-xs text-gray-500 mt-1">{o.createdAt}</p>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
