@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Project } from "@/lib/data";
 
 export default function ProjectCard({ project }: { project: Project }) {
-  const pct = Math.min(100, Math.round((project.fundingRaised / project.fundingGoal) * 100));
+  const pct = project.fundingGoal > 0 ? Math.min(100, Math.round((project.fundingRaised / project.fundingGoal) * 100)) : 0;
   return (
     <article className="border rounded-xl p-4 shadow-sm bg-white">
       <h3 className="font-bold text-lg">{project.name}</h3>

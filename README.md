@@ -24,22 +24,31 @@ npm run build
 3. اترك إعدادات البناء الافتراضية (Next.js) — ملف `vercel.json` جاهز.
 4. انشر — سيظهر التطبيق على رابط `*.vercel.app`.
 
-## قاعدة البيانات الحقيقية (Supabase) — خطوة لاحقة
+## قاعدة البيانات الحقيقية (Supabase) — جاهزة للتفعيل
 
-التطبيق يعمل الآن على مخزن تجريبي مشترك داخل الـ API routes
-(`lib/store.ts`)، فالبيانات التي يضيفها بائع تظهر لكل المستفيدين
-في نفس النشر.
+الكود جاهز للتوصيل بقاعدة بيانات Supabase حقيقية (`lib/supabase.ts`
++ `lib/store.ts` — دوال async تقرأ وتكتب من جداول Supabase).
+من غير المتغيرين يعمل التطبيق على مخزن تجريبي في الذاكرة،
+وبمجرد وضع المتغيرين يتحول تلقائياً لوضع Supabase
+(تأكد من الوضع من أي رد API: الحقل `mode` يكون `"supabase"`).
 
-لتوصيل قاعدة بيانات حقيقية من غير تغيير الصفحات:
-1. أنشئ مشروعاً في https://supabase.com
-2. أنشئ جداول `projects` و`products` و`orders` بنفس حقول `lib/data.ts`
-3. انسخ `.env.example` إلى `.env.local` وضع:
-   - `NEXT_PUBLIC_SUPABASE_URL=`
-   - `SUPABASE_ANON_KEY=`
-4. ضع نفس المتغيرين في Vercel → Settings → Environment Variables
-5. بدّل دوال `lib/store.ts` لتقرأ من Supabase (الواجهة نفسها).
+خطوات التفعيل (مرة واحدة فقط):
+1. أنشئ مشروعاً جديداً في https://supabase.com
+2. في لوحة Supabase افتح **SQL Editor** والصق محتوى `supabase/schema.sql`
+   كاملاً وشغّله — ينشئ جداول `projects` و`products` و`orders`
+   بنفس حقول `lib/data.ts`، مع سياسات RLS: قراءة للجميع،
+   وإضافة للمستخدمين المجهولين (anon)، وبدون تعديل/حذف عام.
+3. في **SQL Editor** نفسه الصق محتوى `supabase/seed.sql` وشغّله —
+   يزرع نفس الـ 6 مشروعات والـ 12 منتجاً التجريبية (آمن عند إعادة التشغيل).
+4. من Supabase افتح **Settings → API** وانسخ:
+   - `Project URL` ← `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon public` key ← `SUPABASE_ANON_KEY`
+5. محلياً: انسخ `.env.example` إلى `.env.local` وضع القيمتين فيه.
+6. على Vercel: افتح المشروع ← **Settings → Environment Variables**
+   وأضف نفس المتغيرين (Production)، ثم **Deployments → Redeploy**.
 
-> لا توجد مفاتيح أو روابط حقيقية في هذا الكود — المتغيران فارغان عمداً.
+> لا توجد مفاتيح أو روابط حقيقية في هذا الكود — المتغيران فارغان عمداً،
+> والقيم الحقيقية لا تُكتب إلا في `.env.local` أو في إعدادات Vercel.
 
 ## الصفحات
 

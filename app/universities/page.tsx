@@ -1,7 +1,10 @@
-import { PROJECTS } from "@/lib/data";
+import { store } from "@/lib/store";
 
-export default function Universities() {
-  const grads = PROJECTS.filter((p) => p.university);
+export const dynamic = "force-dynamic";
+
+export default async function Universities() {
+  const projects = await store.listProjects();
+  const grads = projects.filter((p) => p.university);
   return (
     <div>
       <h1 className="text-3xl font-bold">الجامعات ومشروعات التخرج</h1>

@@ -4,7 +4,7 @@ import type { Product } from "@/lib/data";
 
 export async function GET(req: Request) {
   const projectId = new URL(req.url).searchParams.get("projectId") || undefined;
-  return NextResponse.json({ mode: getStoreMode(), products: store.listProducts(projectId) });
+  return NextResponse.json({ mode: getStoreMode(), products: await store.listProducts(projectId) });
 }
 
 export async function POST(req: Request) {
@@ -22,6 +22,6 @@ export async function POST(req: Request) {
     minWholesaleQty: Number(body.minWholesaleQty || 1),
     description: String(body.description || ""),
   };
-  store.addProduct(product);
+  await store.addProduct(product);
   return NextResponse.json({ mode: getStoreMode(), product }, { status: 201 });
 }

@@ -3,7 +3,7 @@ import { store, getStoreMode } from "@/lib/store";
 import type { Order } from "@/lib/data";
 
 export async function GET() {
-  return NextResponse.json({ mode: getStoreMode(), orders: store.listOrders() });
+  return NextResponse.json({ mode: getStoreMode(), orders: await store.listOrders() });
 }
 
 export async function POST(req: Request) {
@@ -20,6 +20,6 @@ export async function POST(req: Request) {
     status: "new",
     createdAt: new Date().toISOString(),
   };
-  store.addOrder(order);
+  await store.addOrder(order);
   return NextResponse.json({ mode: getStoreMode(), order }, { status: 201 });
 }

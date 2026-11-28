@@ -1,8 +1,13 @@
 import Link from "next/link";
 import ProjectCard from "@/components/ProjectCard";
-import { PROJECTS, PRODUCTS } from "@/lib/data";
+import { store, getStoreMode } from "@/lib/store";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const projects = await store.listProjects();
+  const products = await store.listProducts();
+  const mode = getStoreMode();
   return (
     <div>
       <section className="text-center py-10 bg-brand-sand rounded-xl">
@@ -23,9 +28,13 @@ export default function Home() {
       </section>
       <h2 className="text-2xl font-bold mt-10 mb-4">مشروعات مميزة</h2>
       <div className="grid md:grid-cols-3 gap-4">
-        {PROJECTS.map((p) => <ProjectCard key={p.id} project={p} />)}
+        {projects.map((p) => <ProjectCard key={p.id} project={p} />)}
       </div>
-      <p className="text-sm text-gray-500 mt-6">البيانات المعروضة تجريبية للعرض فقط — {PRODUCTS.length} منتجاً وخدمة من {PROJECTS.length} مشروعات.</p>
+      {mode === "demo" ? (
+        <p className="text-sm text-gray-500 mt-6">البيانات المعروضة تجريبية للعرض فقط — {products.length} منتجاً وخدمة من {projects.length} مشروعات.</p>
+      ) : (
+        <p className="text-sm text-gray-500 mt-6">{products.length} منتجاً وخدمة من {projects.length} مشروعات.</p>
+      )}
     </div>
   );
 }

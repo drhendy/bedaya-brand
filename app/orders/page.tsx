@@ -1,7 +1,9 @@
 import { store } from "@/lib/store";
 
-export default function Orders() {
-  const orders = store.listOrders();
+export const dynamic = "force-dynamic";
+
+export default async function Orders() {
+  const orders = await store.listOrders();
   return (
     <div>
       <h1 className="text-3xl font-bold">الطلبات</h1>

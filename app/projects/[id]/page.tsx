@@ -1,12 +1,20 @@
-import { notFound } from "next/navigation";
-import { PRODUCTS, PROJECTS, SPONSORSHIPS } from "@/lib/data";
+import { SPONSORSHIPS } from "@/lib/data";
+import { store } from "@/lib/store";
 
-export default function ProjectStory({ params }: { params: { id: string } }) {
-  const project = PROJECTS.find((p) => p.id === params.id);
-  if (!project) return notFound();
-  const products = PRODUCTS.filter((p) => p.projectId === project.id);
+export const dynamic = "force-dynamic";
+
+export default async function ProjectStory({ params }: { params: { id: string } }) {
+  const project = await store.getProject(params.id);
+  if (!project) {
+    return (
+      <div>
+        <h1 className="text-3xl font-bold">المشروع غير موجود</h1>
+      </div>
+    );
+  }
+  const products = await store.listProducts(project.id);
   const sponsors = SPONSORSHIPS.filter((s) => s.projectId === project.id);
-  const pct = Math.min(100, Math.round((project.fundingRaised / project.fundingGoal) * 100));
+  const pct = project.fundingGoal > 0 ? Math.min(100, Math.round((project.fundingRaised / project.fundingGoal) * 100)) : 0;
   return (
     <div>
       <h1 className="text-3xl font-bold">{project.name}</h1>

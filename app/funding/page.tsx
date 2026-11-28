@@ -1,13 +1,16 @@
-import { PROJECTS } from "@/lib/data";
+import { store } from "@/lib/store";
 
-export default function Funding() {
+export const dynamic = "force-dynamic";
+
+export default async function Funding() {
+  const projects = await store.listProjects();
   return (
     <div>
       <h1 className="text-3xl font-bold">التمويل الجماعي — طلب مسبق (Pre-order)</h1>
       <p className="mt-2 text-gray-600">الممول يدفع مقدماً ويستلم المنتج لما يتصنع. تابع تقدم كل حملة هنا.</p>
       <div className="grid md:grid-cols-2 gap-4 mt-6">
-        {PROJECTS.map((p) => {
-          const pct = Math.min(100, Math.round((p.fundingRaised / p.fundingGoal) * 100));
+        {projects.map((p) => {
+          const pct = p.fundingGoal > 0 ? Math.min(100, Math.round((p.fundingRaised / p.fundingGoal) * 100)) : 0;
           return (
             <article key={p.id} className="border rounded-xl p-4">
               <h2 className="font-bold">{p.name}</h2>

@@ -3,7 +3,7 @@ import { store, getStoreMode } from "@/lib/store";
 import type { Project } from "@/lib/data";
 
 export async function GET() {
-  return NextResponse.json({ mode: getStoreMode(), projects: store.listProjects() });
+  return NextResponse.json({ mode: getStoreMode(), projects: await store.listProjects() });
 }
 
 export async function POST(req: Request) {
@@ -24,6 +24,6 @@ export async function POST(req: Request) {
     fundingGoal: Number(body.fundingGoal || 0),
     fundingRaised: 0,
   };
-  store.addProject(project);
+  await store.addProject(project);
   return NextResponse.json({ mode: getStoreMode(), project }, { status: 201 });
 }
