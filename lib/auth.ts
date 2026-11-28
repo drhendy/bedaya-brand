@@ -8,14 +8,21 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { supabaseUrl, supabaseAnonKey } from "./auth-browser";
+import { supabaseUrl } from "./auth-browser";
 
-export { authConfigured } from "./auth-browser";
+// السيرفر يرى SUPABASE_ANON_KEY (غير معلن للمتصفح) ويقبل البديل العام.
+function serverAnonKey(): string {
+  return process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+}
+
+export function authConfigured(): boolean {
+  return Boolean(supabaseUrl() && serverAnonKey());
+}
 
 export function getAuthServerClient(): SupabaseClient | null {
-  if (!supabaseUrl() || !supabaseAnonKey()) return null;
+  if (!supabaseUrl() || !serverAnonKey()) return null;
   const cookieStore = cookies();
-  return createServerClient(supabaseUrl(), supabaseAnonKey(), {
+  return createServerClient(supabaseUrl(), serverAnonKey(), {
     cookies: {
       getAll() {
         return cookieStore.getAll();

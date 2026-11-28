@@ -7,8 +7,11 @@ export function supabaseUrl(): string {
   return process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 }
 
+// ملاحظة: المتصفح لا يرى إلا المتغيرات التي تبدأ بـ NEXT_PUBLIC_
+// لذلك مفتاح anon للمتصفح لازم يكون NEXT_PUBLIC_SUPABASE_ANON_KEY
+// (نفس قيمة SUPABASE_ANON_KEY، لكن بالبادئة العامة).
 export function supabaseAnonKey(): string {
-  return process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 }
 
 export function authConfigured(): boolean {
