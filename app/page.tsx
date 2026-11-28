@@ -8,6 +8,7 @@ export default async function Home() {
   const projects = await store.listProjects();
   const products = await store.listProducts();
   const mode = getStoreMode();
+  const gradProjects = projects.filter((p) => p.university).slice(0, 3);
   return (
     <div>
       <section className="text-center py-10 bg-brand-sand rounded-xl">
@@ -30,6 +31,22 @@ export default async function Home() {
       <div className="grid md:grid-cols-3 gap-4">
         {projects.map((p) => <ProjectCard key={p.id} project={p} />)}
       </div>
+      <h2 className="text-2xl font-bold mt-10 mb-4">الجامعات ومشروعات التخرج</h2>
+      {gradProjects.length > 0 ? (
+        <div>
+          <div className="grid md:grid-cols-3 gap-4">
+            {gradProjects.map((p) => (
+              <article key={p.id} className="border rounded-xl p-4">
+                <h3 className="font-bold">{p.name}</h3>
+                <p className="text-sm text-gray-600">{p.university} — {p.owner}</p>
+              </article>
+            ))}
+          </div>
+          <Link href="/universities" className="inline-block bg-brand-green text-white px-5 py-2 rounded mt-4">شوف كل مشروعات التخرج</Link>
+        </div>
+      ) : (
+        <p className="text-gray-600">لسه مفيش مشروعات تخرج منشورة — <Link href="/publish" className="underline">انشر مشروعك</Link></p>
+      )}
       {mode === "demo" ? (
         <p className="text-sm text-gray-500 mt-6">البيانات المعروضة تجريبية للعرض فقط — {products.length} منتجاً وخدمة من {projects.length} مشروعات.</p>
       ) : (
