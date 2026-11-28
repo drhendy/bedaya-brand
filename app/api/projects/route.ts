@@ -22,7 +22,8 @@ export async function POST(req: Request) {
     name: String(body.name),
     owner: String(body.owner),
     ownerId: user.id,
-    phone: body.phone ? String(body.phone) : undefined,
+    // رقم النشر إن وُجد، وإلا رقم تليفون الحساب المسجّل عند إنشاء الحساب.
+    phone: body.phone ? String(body.phone) : (user.user_metadata?.phone ? String(user.user_metadata.phone) : undefined),
     category: String(body.category || "عام"),
     story: String(body.story || ""),
     why: String(body.why || ""),

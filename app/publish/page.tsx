@@ -96,7 +96,7 @@ export default function Publish() {
         <div>
           <label className="font-bold">تليفون التواصل (اختياري — يظهر للناس فقط لو كتبته)</label>
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="مثلاً 01xxxxxxxxx" className="block w-full border rounded px-3 py-2 mt-1" />
-          <p className="text-sm text-gray-600 mt-1">لو ما كتبتش تليفون، المشتري يطلب من نموذج الطلب وتوصلك رسالته في صفحتك.</p>
+          <p className="text-sm text-gray-600 mt-1">لو ما كتبتش تليفون، هنستخدم رقم تليفون حسابك لو كنت مسجله عند إنشاء الحساب، والمشتري يقدر يطلب من نموذج الطلب وتوصلك رسالته في صفحتك.</p>
         </div>
         <div>
           <label className="flex items-center gap-2 font-bold">

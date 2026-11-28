@@ -7,6 +7,7 @@ export default function Signup() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -18,7 +19,7 @@ export default function Signup() {
       return;
     }
     setBusy(true);
-    const res = await signUpAction(name, email, password);
+    const res = await signUpAction(name, email, password, phone);
     setBusy(false);
     if (!res.ok) {
       setMessage(res.error === "auth_not_configured"
@@ -43,6 +44,11 @@ export default function Signup() {
         <div>
           <label className="font-bold">البريد الإلكتروني</label>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="block w-full border rounded px-3 py-2 mt-1" required />
+        </div>
+        <div>
+          <label className="font-bold">رقم التليفون (للعارضين — اختياري)</label>
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="مثلاً 01xxxxxxxxx" className="block w-full border rounded px-3 py-2 mt-1" />
+          <p className="text-sm text-gray-600 mt-1">ده رقم التواصل اللي هيظهر في مشروعاتك، وهيتستخدم تلقائياً عند النشر لو ما كتبتش رقماً آخر.</p>
         </div>
         <div>
           <label className="font-bold">كلمة المرور (6 أحرف على الأقل)</label>

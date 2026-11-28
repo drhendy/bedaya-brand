@@ -51,14 +51,14 @@ export async function signOutAction() {
 
 // تسجيل الدخول وإنشاء الحساب من السيرفر — يستخدم مفتاح السيرفر
 // (SUPABASE_ANON_KEY) فلا يحتاج المتصفح لأي مفتاح.
-export async function signUpAction(name: string, email: string, password: string) {
+export async function signUpAction(name: string, email: string, password: string, phone?: string) {
   const sb = getAuthServerClient();
   if (!sb) return { ok: false, error: "auth_not_configured" as const };
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://bedaya-brand.vercel.app";
   const { data, error } = await sb.auth.signUp({
     email,
     password,
-    options: { data: { display_name: name }, emailRedirectTo: `${site}/auth/callback` },
+    options: { data: { display_name: name, ...(phone?.trim() ? { phone: phone.trim() } : {}) }, emailRedirectTo: `${site}/auth/callback` },
   });
   if (error) return { ok: false, error: "signup_failed" as const };
   // من دون جلسة يعني أن تأكيد البريد مفعّل — المستخدم يكمل من رابط البريد.
@@ -72,4 +72,15 @@ export async function signInAction(email: string, password: string) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) return { ok: false, error: "signin_failed" as const };
   return { ok: true };
+}
+
+// تغيير رقم تليفون التواصل من صفحة "صفحتي" — يُحفظ في بيانات الحساب
+// ويُستخدم تلقائياً كرقم التواصل في مشروعات صاحبه عند النشر.
+export async function updatePhoneAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const sb = getAuthServerClient();
+  const phone = String(formData.get("phone") ?? "").trim();
+  if (sb) await sb.auth.updateUser({ data: { phone } });
+  revalidatePath("/dashboard");
 }

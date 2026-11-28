@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { store } from "@/lib/store";
 import { getCurrentUser, getAuthServerClient } from "@/lib/auth";
-import { deleteProjectAction, deleteProductAction, signOutAction } from "@/lib/actions";
+import { deleteProjectAction, deleteProductAction, signOutAction, updatePhoneAction } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -41,6 +41,14 @@ export default async function Dashboard() {
       <p className="mt-2 text-gray-600">
         من هنا تدير شغلك على المنصة: مشروعاتك ومنتجاتك، والطلبات اللي وصلتك من المشترين.
       </p>
+      <form action={updatePhoneAction} className="border rounded-xl p-4 mt-4 max-w-md">
+        <label className="font-bold">رقم تليفوني للتواصل (للعارضين)</label>
+        <div className="flex gap-2 mt-2">
+          <input name="phone" defaultValue={user.user_metadata?.phone ?? ""} placeholder="مثلاً 01xxxxxxxxx" className="flex-1 border rounded px-3 py-2" />
+          <button className="bg-brand-green text-white px-4 py-2 rounded">حفظ</button>
+        </div>
+        <p className="text-sm text-gray-600 mt-2">الرقم ده بيظهر في مشروعاتك كوسيلة تواصل، وبيتستخدم تلقائياً عند النشر لو ما كتبتش رقماً آخر في نموذج النشر.</p>
+      </form>
       <div className="mt-4">
         <Link href="/publish" className="inline-block bg-brand-green text-white px-5 py-2 rounded">
           + انشر مشروعاً أو منتجاً جديداً
