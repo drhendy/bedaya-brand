@@ -12,6 +12,7 @@ export default function OrderForm({ productId, productName, retailPrice }: { pro
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [orderId, setOrderId] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,6 +28,8 @@ export default function OrderForm({ productId, productName, retailPrice }: { pro
       setMessage("تعذّر إرسال الطلب — تأكد من البيانات وحاول مرة أخرى.");
       return;
     }
+    const data = await res.json();
+    setOrderId(data.order?.id ?? "");
     setMessage("تم إرسال طلبك لصاحب المنتج، وسيتواصل معك على تليفونك قريباً.");
     setBuyerName("");
     setBuyerPhone("");
@@ -73,6 +76,11 @@ export default function OrderForm({ productId, productName, retailPrice }: { pro
         {busy ? "جارٍ الإرسال…" : "أرسل الطلب"}
       </button>
       {message && <p className="text-sm mt-2">{message}</p>}
+      {orderId && (
+        <p className="text-sm mt-2">
+          تابع حالة طلبك من هنا: <a href={`/orders/${orderId}`} className="text-brand-green underline">صفحة تتبع الطلب</a>
+        </p>
+      )}
     </form>
   );
 }

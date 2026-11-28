@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { store } from "@/lib/store";
 import { getCurrentUser, getAuthServerClient } from "@/lib/auth";
-import { deleteProjectAction, deleteProductAction, signOutAction, updatePhoneAction } from "@/lib/actions";
+import { deleteProjectAction, deleteProductAction, signOutAction, updatePhoneAction, updateOrderStatusAction } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -110,7 +110,37 @@ export default async function Dashboard() {
               <article key={o.id} className="border rounded-xl p-4">
                 <h3 className="font-bold">{pr?.name ?? o.productId}</h3>
                 <p className="text-sm mt-1">المشتري: {o.buyerName} {o.buyerPhone ? `— تليفون: ${o.buyerPhone}` : ""}</p>
-                <p className="text-sm">الكمية: {o.qty} — {o.kind === "wholesale" ? "جملة" : "تجزئة"} — الحالة: {o.status}</p>
+                <p className="text-sm">الكمية: {o.qty} — {o.kind === "wholesale" ? "جملة" : "تجزئة"} — الحالة: {o.status === "new" ? "طلب جديد" : o.status === "preparing" ? "تم القبول — قيد التجهيز" : o.status === "shipped" ? "تم الشحن" : o.status === "delivered" ? "تم التسليم" : "ملغي"}</p>
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {o.status === "new" && (
+                    <>
+                      <form action={updateOrderStatusAction}>
+                        <input type="hidden" name="id" value={o.id} />
+                        <input type="hidden" name="status" value="preparing" />
+                        <button className="bg-brand-green text-white text-sm px-3 py-1 rounded">قبول الطلب</button>
+                      </form>
+                      <form action={updateOrderStatusAction}>
+                        <input type="hidden" name="id" value={o.id} />
+                        <input type="hidden" name="status" value="cancelled" />
+                        <button className="border text-sm px-3 py-1 rounded">رفض الطلب</button>
+                      </form>
+                    </>
+                  )}
+                  {o.status === "preparing" && (
+                    <form action={updateOrderStatusAction}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <input type="hidden" name="status" value="shipped" />
+                      <button className="bg-brand-green text-white text-sm px-3 py-1 rounded">تم الشحن</button>
+                    </form>
+                  )}
+                  {o.status === "shipped" && (
+                    <form action={updateOrderStatusAction}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <input type="hidden" name="status" value="delivered" />
+                      <button className="bg-brand-green text-white text-sm px-3 py-1 rounded">تم التسليم</button>
+                    </form>
+                  )}
+                </div>
                 {o.note && <p className="text-sm mt-1">ملاحظة: {o.note}</p>}
                 <p className="text-xs text-gray-500 mt-1">{o.createdAt}</p>
               </article>

@@ -45,8 +45,36 @@ export interface Order {
   note?: string;
   qty: number;
   kind: "retail" | "wholesale";
-  status: "new" | "preparing" | "shipped" | "delivered";
+  status: "new" | "preparing" | "shipped" | "delivered" | "cancelled";
   createdAt: string;
+}
+
+// تقييم المشتري للمنتج/العارض بعد استلام الطلب — تقييم واحد لكل طلب.
+export interface Rating {
+  id: string;
+  orderId: string;
+  productId: string;
+  projectId: string;
+  stars: number;
+  comment?: string;
+  buyerName?: string;
+  createdAt: string;
+}
+
+export const ORDER_STATUS_LABELS: Record<Order["status"], string> = {
+  new: "طلب جديد",
+  preparing: "تم القبول — قيد التجهيز",
+  shipped: "تم الشحن",
+  delivered: "تم التسليم",
+  cancelled: "ملغي",
+};
+
+// مستوى العارض حسب عمليات البيع المكتملة عبر المنصة — سمعة لا تخرج معه برّه المنصة.
+export function sellerLevel(completedSales: number): { label: string; badge: string } {
+  if (completedSales >= 10) return { label: "بائع ذهبي", badge: "⭐ بائع ذهبي" };
+  if (completedSales >= 3) return { label: "بائع موثّق", badge: "✓ بائع موثّق" };
+  if (completedSales >= 1) return { label: "بائع نشط", badge: "بائع نشط" };
+  return { label: "بائع جديد", badge: "بائع جديد" };
 }
 
 export const CURRENCIES = [

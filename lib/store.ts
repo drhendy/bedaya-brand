@@ -7,7 +7,7 @@
 //   مزروع من lib/data — نفس أشكال البيانات المُرجعة تماماً.
 // لا مفاتيح ولا روابط حقيقية مخترعة هنا.
 
-import { PRODUCTS, PROJECTS, type Order, type Product, type Project } from "./data";
+import { PRODUCTS, PROJECTS, type Order, type Product, type Project, type Rating } from "./data";
 import { getSupabase, supabaseConfigured } from "./supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -22,6 +22,7 @@ const db = {
   projects: [...PROJECTS] as Project[],
   products: [...PRODUCTS] as Product[],
   orders: [] as Order[],
+  ratings: [] as Rating[],
 };
 
 // تحويل صف Supabase إلى نفس شكل lib/data.ts (اختيار الحقول المعروفة فقط).
@@ -67,10 +68,23 @@ function toOrder(row: Record<string, unknown>): Order {
     note: row.note ? String(row.note) : undefined,
     qty: Number(row.qty ?? 1),
     kind: row.kind === "wholesale" ? "wholesale" : "retail",
-    status: (["new", "preparing", "shipped", "delivered"].includes(String(row.status))
+    status: (["new", "preparing", "shipped", "delivered", "cancelled"].includes(String(row.status))
       ? String(row.status)
       : "new") as Order["status"],
     createdAt: String(row.createdAt ?? new Date().toISOString()),
+  };
+}
+
+function toRating(row: Record<string, unknown>): Rating {
+  return {
+    id: String(row.id),
+    orderId: String(row.order_id),
+    productId: String(row.product_id),
+    projectId: String(row.project_id),
+    stars: Number(row.stars ?? 0),
+    comment: row.comment ? String(row.comment) : undefined,
+    buyerName: row.buyer_name ? String(row.buyer_name) : undefined,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
 
@@ -227,6 +241,74 @@ export const store = {
     }
     const { error } = await sb.from("products").delete().eq("id", id);
     if (error) throw new Error(`Supabase: تعذّر حذف المنتج (${error.message})`);
+  },
+
+  async getOrder(id: string): Promise<Order | undefined> {
+    const all = await this.listOrders();
+    return all.find((o) => o.id === id);
+  },
+
+  /** تحديث حالة الطلب — بعميل البائع المصدّق، وسياسات RLS تسمح بها
+   *  لصاحب المنتج أو للمشرف فقط (انظر supabase/migration_orders_ratings.sql). */
+  async updateOrderStatus(id: string, status: Order["status"], authedSb?: SupabaseClient): Promise<void> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) {
+      const o = db.orders.find((x) => x.id === id);
+      if (o) o.status = status;
+      return;
+    }
+    const { error } = await sb.from("orders").update({ status }).eq("id", id);
+    if (error) throw new Error(`Supabase: تعذّر تحديث حالة الطلب (${error.message})`);
+  },
+
+  async addRating(r: Rating): Promise<Rating> {
+    const sb = getSupabase();
+    if (!sb) {
+      db.ratings.push(r);
+      return r;
+    }
+    const { data, error } = await sb
+      .from("ratings")
+      .insert({
+        id: r.id,
+        order_id: r.orderId,
+        product_id: r.productId,
+        project_id: r.projectId,
+        stars: r.stars,
+        comment: r.comment ?? null,
+        buyer_name: r.buyerName ?? null,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`Supabase: تعذّر حفظ التقييم (${error.message})`);
+    return toRating(data as Record<string, unknown>);
+  },
+
+  async listRatingsByOrder(orderId: string): Promise<Rating[]> {
+    const sb = getSupabase();
+    if (!sb) return db.ratings.filter((r) => r.orderId === orderId);
+    const { data, error } = await sb.from("ratings").select("*").eq("order_id", orderId);
+    if (error) throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    return (data as Record<string, unknown>[]).map(toRating);
+  },
+
+  async listRatingsByProject(projectId: string): Promise<Rating[]> {
+    const sb = getSupabase();
+    if (!sb) return db.ratings.filter((r) => r.projectId === projectId);
+    const { data, error } = await sb
+      .from("ratings")
+      .select("*")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    return (data as Record<string, unknown>[]).map(toRating);
+  },
+
+  async getRatingSummary(projectId: string): Promise<{ avg: number; count: number }> {
+    const ratings = await this.listRatingsByProject(projectId);
+    if (ratings.length === 0) return { avg: 0, count: 0 };
+    const avg = ratings.reduce((n, r) => n + r.stars, 0) / ratings.length;
+    return { avg: Math.round(avg * 10) / 10, count: ratings.length };
   },
 
 };

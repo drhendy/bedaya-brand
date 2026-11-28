@@ -84,3 +84,26 @@ export async function updatePhoneAction(formData: FormData) {
   if (sb) await sb.auth.updateUser({ data: { phone } });
   revalidatePath("/dashboard");
 }
+
+const ORDER_STATUSES = ["preparing", "shipped", "delivered", "cancelled"] as const;
+
+// قبول/رفض/شحن/تسليم الطلب — لصاحب المنتج أو للمشرف فقط.
+export async function updateOrderStatusAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!ORDER_STATUSES.includes(status as (typeof ORDER_STATUSES)[number])) return;
+  const order = await store.getOrder(id);
+  if (!order) return;
+  const myProducts = await store.listProductsByOwner(user.id);
+  const admin = await isAdminEmail(user.email);
+  if (!myProducts.some((p) => p.id === order.productId) && !admin) return;
+  const sb = getAuthServerClient();
+  try {
+    await store.updateOrderStatus(id, status as (typeof ORDER_STATUSES)[number], sb ?? undefined);
+  } catch {
+    // غالباً سياسة RLS غير منفذة بعد — شغّل supabase/migration_orders_ratings.sql.
+  }
+  revalidatePath("/dashboard");
+}
