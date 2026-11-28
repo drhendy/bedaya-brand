@@ -1,0 +1,25 @@
+import { NextResponse } from "next/server";
+import { store, getStoreMode } from "@/lib/store";
+import type { Order } from "@/lib/data";
+
+export async function GET() {
+  return NextResponse.json({ mode: getStoreMode(), orders: store.listOrders() });
+}
+
+export async function POST(req: Request) {
+  const body = await req.json();
+  if (!body.productId || !body.buyerName) {
+    return NextResponse.json({ error: "productId and buyerName are required" }, { status: 400 });
+  }
+  const order: Order = {
+    id: `o${Date.now()}`,
+    productId: String(body.productId),
+    buyerName: String(body.buyerName),
+    qty: Number(body.qty || 1),
+    kind: body.kind === "wholesale" ? "wholesale" : "retail",
+    status: "new",
+    createdAt: new Date().toISOString(),
+  };
+  store.addOrder(order);
+  return NextResponse.json({ mode: getStoreMode(), order }, { status: 201 });
+}
