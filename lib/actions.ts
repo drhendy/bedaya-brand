@@ -48,3 +48,28 @@ export async function signOutAction() {
   if (sb) await sb.auth.signOut();
   redirect("/login");
 }
+
+// تسجيل الدخول وإنشاء الحساب من السيرفر — يستخدم مفتاح السيرفر
+// (SUPABASE_ANON_KEY) فلا يحتاج المتصفح لأي مفتاح.
+export async function signUpAction(name: string, email: string, password: string) {
+  const sb = getAuthServerClient();
+  if (!sb) return { ok: false, error: "auth_not_configured" as const };
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://bedaya-brand.vercel.app";
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password,
+    options: { data: { display_name: name }, emailRedirectTo: `${site}/auth/callback` },
+  });
+  if (error) return { ok: false, error: "signup_failed" as const };
+  // من دون جلسة يعني أن تأكيد البريد مفعّل — المستخدم يكمل من رابط البريد.
+  if (!data.session) return { ok: true, needsConfirmation: true };
+  return { ok: true, needsConfirmation: false };
+}
+
+export async function signInAction(email: string, password: string) {
+  const sb = getAuthServerClient();
+  if (!sb) return { ok: false, error: "auth_not_configured" as const };
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return { ok: false, error: "signin_failed" as const };
+  return { ok: true };
+}

@@ -4,18 +4,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PROJECT_IDEAS, PROJECT_IDEAS_COUNT } from "@/lib/data";
-import { getBrowserClient } from "@/lib/auth-browser";
+
 
 const OTHER = "مشروع آخر — نشاط/خدمة مش موجودة في القائمة";
 
 export default function Publish() {
   const router = useRouter();
   useEffect(() => {
-    const sb = getBrowserClient();
-    if (!sb) return;
-    sb.auth.getSession().then(({ data }) => {
-      if (!data.session) router.push("/login?next=/publish");
-    });
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((d) => { if (!d.authenticated) router.push("/login?next=/publish"); })
+      .catch(() => {});
   }, [router]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { getBrowserClient } from "@/lib/auth-browser";
+import { signUpAction } from "@/lib/actions";
 
 export default function Signup() {
   const [name, setName] = useState("");
@@ -13,27 +13,22 @@ export default function Signup() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
-    const sb = getBrowserClient();
-    if (!sb) {
-      setMessage("إنشاء الحساب غير مفعّل بعد — فعّل المصادقة في Supabase أولاً.");
-      return;
-    }
     if (password.length < 6) {
       setMessage("كلمة المرور لازم تكون 6 أحرف على الأقل.");
       return;
     }
     setBusy(true);
-    const { error } = await sb.auth.signUp({
-      email,
-      password,
-      options: { data: { display_name: name }, emailRedirectTo: `${window.location.origin}/auth/callback` },
-    });
+    const res = await signUpAction(name, email, password);
     setBusy(false);
-    if (error) {
-      setMessage("تعذّر إنشاء الحساب — جرّب بريداً آخر أو تأكد من البيانات.");
+    if (!res.ok) {
+      setMessage(res.error === "auth_not_configured"
+        ? "إنشاء الحساب غير مفعّل بعد — فعّل المصادقة في Supabase أولاً."
+        : "تعذّر إنشاء الحساب — جرّب بريداً آخر أو تأكد من البيانات.");
       return;
     }
-    setMessage("تم إنشاء حسابك! لو وصلك بريد تأكيد، اضغط الرابط فيه، وبعدها سجّل الدخول من صفحة الدخول.");
+    setMessage(res.needsConfirmation
+      ? "تم إنشاء حسابك! وصلك بريد تأكيد — اضغط الرابط فيه، وبعدها سجّل الدخول من صفحة الدخول."
+      : "تم إنشاء حسابك! سجّل الدخول من صفحة الدخول.");
   }
 
   return (

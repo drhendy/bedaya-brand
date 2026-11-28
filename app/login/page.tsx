@@ -2,7 +2,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getBrowserClient } from "@/lib/auth-browser";
+import { signInAction } from "@/lib/actions";
 
 function LoginForm() {
   const router = useRouter();
@@ -16,16 +16,13 @@ function LoginForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
-    const sb = getBrowserClient();
-    if (!sb) {
-      setMessage("تسجيل الدخول غير مفعّل بعد — فعّل المصادقة في Supabase أولاً.");
-      return;
-    }
     setBusy(true);
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const res = await signInAction(email, password);
     setBusy(false);
-    if (error) {
-      setMessage("تعذّر الدخول — تأكد من البريد وكلمة المرور.");
+    if (!res.ok) {
+      setMessage(res.error === "auth_not_configured"
+        ? "تسجيل الدخول غير مفعّل بعد — فعّل المصادقة في Supabase أولاً."
+        : "تعذّر الدخول — تأكد من البريد وكلمة المرور.");
       return;
     }
     router.push(next);

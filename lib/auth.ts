@@ -8,7 +8,9 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { supabaseUrl } from "./auth-browser";
+function supabaseUrl(): string {
+  return process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+}
 
 // السيرفر يرى SUPABASE_ANON_KEY (غير معلن للمتصفح) ويقبل البديل العام.
 function serverAnonKey(): string {
