@@ -3,6 +3,7 @@ import ProjectCard from "@/components/ProjectCard";
 import { store, getStoreMode } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function Home() {
   const projects = await store.listProjects();

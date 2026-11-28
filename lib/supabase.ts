@@ -21,6 +21,15 @@ export function getSupabase(): SupabaseClient | null {
     client = null;
     return client;
   }
-  client = createClient(url, key);
+  // مهم: طلبات Supabase تمر عبر fetch، وNext.js يخزّن نتائج fetch
+  // في Server Components افتراضياً — فكانت صفحات القوائم تعرض
+  // لقطة قديمة من البيانات رغم أن الـAPI يقرأ لحظياً.
+  // fetch بـ cache: 'no-store' يلغي هذا التخزين تماماً.
+  client = createClient(url, key, {
+    global: {
+      fetch: (input, init) =>
+        fetch(input, { ...init, cache: "no-store" }),
+    },
+  });
   return client;
 }

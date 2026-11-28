@@ -2,6 +2,7 @@ import { SPONSORSHIPS } from "@/lib/data";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function ProjectStory({ params }: { params: { id: string } }) {
   const project = await store.getProject(params.id);
