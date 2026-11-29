@@ -26,8 +26,8 @@ export default async function Market() {
                 <h2 className="font-bold">{pr.name}</h2>
                 <p className="text-sm text-gray-600">{proj?.name} — {pr.type === "service" ? "خدمة" : "منتج"}</p>
                 <p className="text-sm mt-2">{pr.description}</p>
-                <p className="mt-2">تجزئة: <b>{pr.retailPrice} جنيه</b></p>
-                <p>جملة: <b>{pr.wholesalePrice} جنيه</b> (حد أدنى {pr.minWholesaleQty})</p>
+                <p className="mt-2">سعر القطعة في التجزئة: <b>{pr.retailPrice} جنيه</b></p>
+                <p>سعر القطعة في الجملة: <b>{pr.wholesalePrice} جنيه</b> ({pr.minWholesaleQty} قطع فأكثر)</p>
                 <CartButtons productId={pr.id} productName={pr.name} />
                 {proj && (
                   <p className="mt-2 text-sm">

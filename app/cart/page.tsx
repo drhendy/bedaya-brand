@@ -11,6 +11,7 @@ interface ProductLite {
   projectId: string;
   retailPrice: number;
   wholesalePrice: number;
+  minWholesaleQty: number;
   description: string;
 }
 
@@ -32,7 +33,10 @@ export default function CartPage() {
   const lines = items
     .map((it) => ({ ...it, product: products.find((p) => p.id === it.productId) }))
     .filter((l) => l.product);
-  const total = lines.reduce((n, l) => n + (l.product?.retailPrice ?? 0) * l.qty, 0);
+  // سعر القطعة: جملة لو الكمية بلغت الحد الأدنى، وتجزئة لو أقل
+  const unitPrice = (l: { qty: number; product?: ProductLite }) =>
+    l.product ? (l.qty >= (l.product.minWholesaleQty || 10) ? l.product.wholesalePrice : l.product.retailPrice) : 0;
+  const total = lines.reduce((n, l) => n + unitPrice(l) * l.qty, 0);
 
   function changeQty(productId: string, qty: number) {
     setCartQty(productId, qty);
@@ -60,14 +64,18 @@ export default function CartPage() {
           <article key={l.productId} className="border rounded-xl p-4 flex flex-wrap items-center gap-3">
             <div className="flex-1 min-w-52">
               <h2 className="font-bold">{l.product?.name}</h2>
-              <p className="text-sm text-gray-600">{l.product?.retailPrice} جنيه للقطعة — جملة {l.product?.wholesalePrice} جنيه</p>
+              <p className="text-sm text-gray-600">
+                {l.qty >= (l.product?.minWholesaleQty || 10)
+                  ? `سعر الجملة للقطعة: ${l.product?.wholesalePrice} جنيه (${l.product?.minWholesaleQty || 10} قطع فأكثر)`
+                  : `سعر التجزئة للقطعة: ${l.product?.retailPrice} جنيه (أقل من ${l.product?.minWholesaleQty || 10} قطع)`}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => changeQty(l.productId, l.qty - 1)} className="border rounded px-2 py-1">−</button>
               <span>{l.qty}</span>
               <button onClick={() => changeQty(l.productId, l.qty + 1)} className="border rounded px-2 py-1">+</button>
             </div>
-            <b>{(l.product?.retailPrice ?? 0) * l.qty} جنيه</b>
+            <b>{unitPrice(l) * l.qty} جنيه</b>
             <button onClick={() => { removeFromCart(l.productId); setItems(loadCart()); }} className="text-sm text-red-600 underline">حذف</button>
           </article>
         ))}

@@ -11,6 +11,8 @@ interface ProductLite {
   name: string;
   projectId: string;
   retailPrice: number;
+  wholesalePrice: number;
+  minWholesaleQty: number;
 }
 
 interface CreatedOrder {
@@ -44,7 +46,9 @@ function CheckoutForm() {
   const lines = items
     .map((it) => ({ ...it, product: products.find((p) => p.id === it.productId) }))
     .filter((l) => l.product);
-  const total = lines.reduce((n, l) => n + (l.product?.retailPrice ?? 0) * l.qty, 0);
+  const unitPrice = (l: { qty: number; product?: ProductLite }) =>
+    l.product ? (l.qty >= (l.product.minWholesaleQty || 10) ? l.product.wholesalePrice : l.product.retailPrice) : 0;
+  const total = lines.reduce((n, l) => n + unitPrice(l) * l.qty, 0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +60,7 @@ function CheckoutForm() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: l.productId, buyerName, buyerPhone, address, qty: l.qty, kind: "retail", note }),
+        body: JSON.stringify({ productId: l.productId, buyerName, buyerPhone, address, qty: l.qty, kind: l.qty >= (l.product?.minWholesaleQty || 10) ? "wholesale" : "retail", note }),
       });
       if (!res.ok) { setBusy(false); setMessage("تعذّر إتمام طلبك — تأكد من البيانات وحاول مرة أخرى."); return; }
       const data = await res.json();
@@ -94,7 +98,7 @@ function CheckoutForm() {
           <ul className="mt-4 space-y-2">
             {lines.map((l) => (
               <li key={l.productId} className="border rounded-xl p-3">
-                {l.product?.name} — الكمية {l.qty} — {(l.product?.retailPrice ?? 0) * l.qty} جنيه
+                {l.product?.name} — الكمية {l.qty} × {unitPrice(l)} جنيه ({l.qty >= (l.product?.minWholesaleQty || 10) ? "جملة" : "تجزئة"}) = {unitPrice(l) * l.qty} جنيه
               </li>
             ))}
           </ul>

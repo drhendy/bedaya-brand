@@ -64,8 +64,8 @@ export default async function ProjectStory({ params }: { params: { id: string } 
                   <p className="text-sm text-gray-600 mt-1">{p.description}</p>
                   <p className="text-sm mt-1 text-green-700">متوفر ✓</p>
                   {r.count > 0 && <p className="text-sm mt-1">{"★".repeat(Math.round(r.avg))} {r.avg} من 5 — من {r.count} تقييم</p>}
-                  <p className="mt-2 text-lg font-bold">{p.retailPrice} جنيه</p>
-                  <p className="text-sm text-gray-600">جملة: {p.wholesalePrice} جنيه (حد أدنى {p.minWholesaleQty})</p>
+                  <p className="mt-2 text-lg font-bold">سعر القطعة في التجزئة: {p.retailPrice} جنيه</p>
+                  <p className="text-sm text-gray-600">سعر القطعة في الجملة: {p.wholesalePrice} جنيه — لأي طلب {p.minWholesaleQty} قطع فأكثر (أقل من كده بسعر التجزئة)</p>
                   <CartButtons productId={p.id} productName={p.name} />
                 </div>
               </article>
