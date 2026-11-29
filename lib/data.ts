@@ -26,6 +26,8 @@ export interface Product {
   id: string;
   projectId: string;
   name: string;
+  /** رابط صورة المنتج — اختياري، يظهر في بطاقة المنتج على طريقة المتاجر. */
+  imageUrl?: string;
   /** معرّف حساب صاحب المنتج/الخدمة — يربطه بصفحته الخاصة. */
   ownerId?: string;
   type: "product" | "service";
@@ -37,10 +39,18 @@ export interface Product {
 
 export interface Order {
   id: string;
+  /** كود الطلب الظاهر للعارض والمشتري — مثل BB-1042. */
+  code?: string;
   productId: string;
+  /** اسم المشتري الظاهر في صف الطلب — للمشتري الحقيقي يُحفظ في OrderContact
+   *  ولا يراه العارض إلا بعد موافقة الإدارة على الإفصاح. */
   buyerName: string;
   /** تليفون المشتري — يصل لصاحب المنتج مع الطلب ليرد عليه. */
   buyerPhone?: string;
+  /** نسبة عمولة المنصة على هذا الطلب — يحددها المشرف، والافتراضي 0 في فترة الإطلاق. */
+  commissionRate?: number;
+  /** حالة تحصيل العمولة: بانتظار التحصيل / تم التحصيل / معفاة. */
+  commissionStatus?: "pending" | "collected" | "waived";
   /** ملاحظة المشتري مع الطلب. */
   note?: string;
   qty: number;
@@ -48,6 +58,27 @@ export interface Order {
   status: "new" | "preparing" | "shipped" | "delivered" | "cancelled";
   createdAt: string;
 }
+
+// بيانات المشتري الحقيقية — محفوظة في جدول منفصل لا يقرأه العارض
+// إلا بعد موافقة الإدارة على طلب الإفصاح.
+export interface OrderContact {
+  orderId: string;
+  buyerName: string;
+  buyerPhone: string;
+  address?: string;
+}
+
+// طلب العارض من الإدارة للإفصاح عن بيانات مشتري طلب معيّن.
+export interface DisclosureRequest {
+  id: string;
+  orderId: string;
+  sellerId: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}
+
+// نسبة العمولة الافتراضية — 0 في فترة الإطلاق حتى يقرر المشرف تفعيلها.
+export const DEFAULT_COMMISSION_RATE = 0;
 
 // تقييم المشتري للمنتج/العارض بعد استلام الطلب — تقييم واحد لكل طلب.
 export interface Rating {

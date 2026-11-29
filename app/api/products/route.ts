@@ -36,6 +36,7 @@ export async function POST(req: Request) {
     wholesalePrice: Number(body.wholesalePrice || body.retailPrice),
     minWholesaleQty: Number(body.minWholesaleQty || 1),
     description: String(body.description || ""),
+    imageUrl: body.imageUrl ? String(body.imageUrl) : undefined,
   };
   const sb = getAuthServerClient();
   await store.addProduct(product, sb ?? undefined);

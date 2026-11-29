@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { store } from "@/lib/store";
-import { getAuthServerClient, getCurrentUser, isAdminEmail } from "@/lib/auth";
+import { getAuthServerClient, getCurrentUser, getCurrentAdmin, isAdminEmail } from "@/lib/auth";
 
 export async function deleteProjectAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
@@ -106,4 +106,62 @@ export async function updateOrderStatusAction(formData: FormData) {
     // غالباً سياسة RLS غير منفذة بعد — شغّل supabase/migration_orders_ratings.sql.
   }
   revalidatePath("/dashboard");
+}
+
+// طلب العارض من الإدارة الإفصاح عن بيانات مشتري طلب معيّن.
+// يُستخدم من زر في صفحة "صفحتي" — يرجع نتيجة تُعرض للعارض.
+export async function requestDisclosureAction(orderId: string) {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "login" as const };
+  const order = await store.getOrder(orderId);
+  if (!order) return { ok: false, error: "not_found" as const };
+  const myProducts = await store.listProductsByOwner(user.id);
+  if (!myProducts.some((p) => p.id === order.productId)) return { ok: false, error: "not_yours" as const };
+  const sb = getAuthServerClient();
+  try {
+    const existing = await store.listDisclosureRequestsByOrder(orderId, sb ?? undefined);
+    if (existing.some((d) => d.status === "pending" || d.status === "approved")) {
+      return { ok: true, already: true };
+    }
+    await store.addDisclosureRequest(
+      { id: `dr${Date.now()}`, orderId, sellerId: user.id, status: "pending", createdAt: new Date().toISOString() },
+      sb ?? undefined
+    );
+    return { ok: true, already: false };
+  } catch {
+    return { ok: false, error: "not_configured" as const };
+  }
+}
+
+// موافقة الإدارة أو رفضها لطلب إفصاح — من صفحة /admin.
+export async function resolveDisclosureAction(formData: FormData) {
+  const admin = await getCurrentAdmin();
+  if (!admin) redirect("/");
+  const id = String(formData.get("id") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (decision !== "approved" && decision !== "rejected") return;
+  const sb = getAuthServerClient();
+  try {
+    await store.updateDisclosureRequest(id, decision, sb ?? undefined);
+  } catch {
+    // جدول الطلبات غير منفذ بعد — شغّل supabase/migration_brokered_orders.sql.
+  }
+  revalidatePath("/admin");
+}
+
+// تحديد نسبة العمولة وحالة تحصيلها لطلب — من صفحة /admin فقط.
+export async function setCommissionAction(formData: FormData) {
+  const admin = await getCurrentAdmin();
+  if (!admin) redirect("/");
+  const id = String(formData.get("id") ?? "");
+  const rate = Math.min(100, Math.max(0, Number(formData.get("rate") ?? 0) || 0));
+  const status = String(formData.get("status") ?? "pending");
+  if (!["pending", "collected", "waived"].includes(status)) return;
+  const sb = getAuthServerClient();
+  try {
+    await store.updateOrderCommission(id, rate, status as "pending" | "collected" | "waived", sb ?? undefined);
+  } catch {
+    // أعمدة العمولة غير موجودة بعد — شغّل supabase/migration_brokered_orders.sql.
+  }
+  revalidatePath("/admin");
 }

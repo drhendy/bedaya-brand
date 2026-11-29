@@ -1,6 +1,6 @@
 import { SPONSORSHIPS, sellerLevel } from "@/lib/data";
 import { store } from "@/lib/store";
-import OrderForm from "@/components/OrderForm";
+import CartButtons from "@/components/CartButtons";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -25,6 +25,10 @@ export default async function ProjectStory({ params }: { params: { id: string } 
   const level = sellerLevel(completedSales);
   const ratingSummary = await store.getRatingSummary(project.id);
   const recentRatings = (await store.listRatingsByProject(project.id)).slice(0, 3);
+  const productRatings = await Promise.all(
+    products.map(async (pr) => ({ id: pr.id, ...(await store.getRatingSummaryByProduct(pr.id)) }))
+  );
+  const ratingOf = (productId: string) => productRatings.find((r) => r.id === productId) ?? { avg: 0, count: 0 };
   return (
     <div>
       <h1 className="text-3xl font-bold">{project.name}</h1>
@@ -42,11 +46,31 @@ export default async function ProjectStory({ params }: { params: { id: string } 
       <section className="mt-6"><h2 className="font-bold text-xl">قصة المشروع</h2><p className="mt-2">{project.story}</p><p className="mt-2 text-gray-600">ليه بدأ؟ {project.why}</p></section>
       <section className="mt-6"><h2 className="font-bold text-xl">قبل وبعد</h2><p className="mt-2">{project.beforeAfter}</p><p className="text-sm text-gray-500 mt-1">فيديو قصير (Reels): يرفع صاحب المشروع رابط الفيديو عند النشر.</p></section>
       <section className="mt-6"><h2 className="font-bold text-xl">التمويل الجماعي (Pre-order)</h2><p className="mt-2">تم جمع {project.fundingRaised} من {project.fundingGoal} جنيه ({pct}%)</p><div className="bg-gray-200 h-3 rounded mt-1"><div className="bg-brand-green h-3 rounded" style={{ width: `${pct}%` }} /></div></section>
-      <section className="mt-6"><h2 className="font-bold text-xl">المنتجات والخدمات</h2><ul className="list-disc pr-5 mt-2">{products.map((p) => <li key={p.id}>{p.name} — تجزئة {p.retailPrice} جنيه / جملة {p.wholesalePrice} جنيه</li>)}</ul>
-        <div className="mt-4 space-y-4">
-          {products.map((p) => (
-            <OrderForm key={p.id} productId={p.id} productName={p.name} retailPrice={p.retailPrice} />
-          ))}
+      <section className="mt-6">
+        <h2 className="font-bold text-xl">المنتجات والخدمات</h2>
+        <p className="text-sm text-gray-600 mt-1">الدفع عند الاستلام — اطلب من السلة أو اشترِ مباشرة، وتابع طلبك من رابط التتبع.</p>
+        <div className="grid md:grid-cols-3 gap-4 mt-4">
+          {products.map((p) => {
+            const r = ratingOf(p.id);
+            return (
+              <article key={p.id} className="border rounded-xl overflow-hidden">
+                {p.imageUrl ? (
+                  <img src={p.imageUrl} alt={p.name} className="w-full h-48 object-cover" />
+                ) : (
+                  <div className="w-full h-48 bg-brand-sand flex items-center justify-center text-4xl">📦</div>
+                )}
+                <div className="p-4">
+                  <h3 className="font-bold">{p.name}</h3>
+                  <p className="text-sm text-gray-600 mt-1">{p.description}</p>
+                  <p className="text-sm mt-1 text-green-700">متوفر ✓</p>
+                  {r.count > 0 && <p className="text-sm mt-1">{"★".repeat(Math.round(r.avg))} {r.avg} من 5 — من {r.count} تقييم</p>}
+                  <p className="mt-2 text-lg font-bold">{p.retailPrice} جنيه</p>
+                  <p className="text-sm text-gray-600">جملة: {p.wholesalePrice} جنيه (حد أدنى {p.minWholesaleQty})</p>
+                  <CartButtons productId={p.id} productName={p.name} />
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
       {recentRatings.length > 0 && (

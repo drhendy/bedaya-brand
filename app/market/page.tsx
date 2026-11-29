@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { store } from "@/lib/store";
+import CartButtons from "@/components/CartButtons";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,12 +16,25 @@ export default async function Market() {
         {products.map((pr) => {
           const proj = projects.find((p) => p.id === pr.projectId);
           return (
-            <article key={pr.id} className="border rounded-xl p-4">
-              <h2 className="font-bold">{pr.name}</h2>
-              <p className="text-sm text-gray-600">{proj?.name} — {pr.type === "service" ? "خدمة" : "منتج"}</p>
-              <p className="text-sm mt-2">{pr.description}</p>
-              <p className="mt-2">تجزئة: <b>{pr.retailPrice} جنيه</b></p>
-              <p>جملة: <b>{pr.wholesalePrice} جنيه</b> (حد أدنى {pr.minWholesaleQty})</p>
+            <article key={pr.id} className="border rounded-xl overflow-hidden">
+              {pr.imageUrl ? (
+                <img src={pr.imageUrl} alt={pr.name} className="w-full h-40 object-cover" />
+              ) : (
+                <div className="w-full h-40 bg-brand-sand flex items-center justify-center text-4xl">📦</div>
+              )}
+              <div className="p-4">
+                <h2 className="font-bold">{pr.name}</h2>
+                <p className="text-sm text-gray-600">{proj?.name} — {pr.type === "service" ? "خدمة" : "منتج"}</p>
+                <p className="text-sm mt-2">{pr.description}</p>
+                <p className="mt-2">تجزئة: <b>{pr.retailPrice} جنيه</b></p>
+                <p>جملة: <b>{pr.wholesalePrice} جنيه</b> (حد أدنى {pr.minWholesaleQty})</p>
+                <CartButtons productId={pr.id} productName={pr.name} />
+                {proj && (
+                  <p className="mt-2 text-sm">
+                    <Link href={`/projects/${proj.id}`} className="text-brand-green underline">عرض المشروع</Link>
+                  </p>
+                )}
+              </div>
             </article>
           );
         })}

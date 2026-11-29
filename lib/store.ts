@@ -7,7 +7,7 @@
 //   مزروع من lib/data — نفس أشكال البيانات المُرجعة تماماً.
 // لا مفاتيح ولا روابط حقيقية مخترعة هنا.
 
-import { PRODUCTS, PROJECTS, type Order, type Product, type Project, type Rating } from "./data";
+import { PRODUCTS, PROJECTS, type DisclosureRequest, type Order, type OrderContact, type Product, type Project, type Rating } from "./data";
 import { getSupabase, supabaseConfigured } from "./supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -23,6 +23,8 @@ const db = {
   products: [...PRODUCTS] as Product[],
   orders: [] as Order[],
   ratings: [] as Rating[],
+  contacts: [] as OrderContact[],
+  disclosures: [] as DisclosureRequest[],
 };
 
 // تحويل صف Supabase إلى نفس شكل lib/data.ts (اختيار الحقول المعروفة فقط).
@@ -50,6 +52,7 @@ function toProduct(row: Record<string, unknown>): Product {
     id: String(row.id),
     projectId: String(row.projectId),
     name: String(row.name),
+    imageUrl: row.image_url ? String(row.image_url) : undefined,
     ownerId: row.owner_id ? String(row.owner_id) : undefined,
     type: row.type === "service" ? "service" : "product",
     retailPrice: Number(row.retailPrice ?? 0),
@@ -62,7 +65,12 @@ function toProduct(row: Record<string, unknown>): Product {
 function toOrder(row: Record<string, unknown>): Order {
   return {
     id: String(row.id),
+    code: row.code ? String(row.code) : undefined,
     productId: String(row.productId),
+    commissionRate: row.commission_rate != null ? Number(row.commission_rate) : undefined,
+    commissionStatus: (["pending", "collected", "waived"].includes(String(row.commission_status))
+      ? String(row.commission_status)
+      : "pending") as Order["commissionStatus"],
     buyerName: String(row.buyerName),
     buyerPhone: row.buyer_phone ? String(row.buyer_phone) : undefined,
     note: row.note ? String(row.note) : undefined,
@@ -80,6 +88,22 @@ function toOrder(row: Record<string, unknown>): Order {
 function isMissingTableError(error: { code?: string; message?: string }): boolean {
   const text = `${error.code ?? ""} ${error.message ?? ""}`;
   return text.includes("PGRST205") || text.includes("42P01") || text.includes("does not exist") || text.includes("Could not find the table");
+}
+
+function toDisclosure(row: Record<string, unknown>): DisclosureRequest {
+  return {
+    id: String(row.id),
+    orderId: String(row.order_id),
+    sellerId: String(row.seller_id),
+    status: (["pending", "approved", "rejected"].includes(String(row.status)) ? String(row.status) : "pending") as DisclosureRequest["status"],
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+async function tableExists(sb: SupabaseClient, table: string): Promise<boolean> {
+  const { error } = await sb.from(table).select("*").limit(1);
+  if (!error) return true;
+  return !isMissingTableError(error);
 }
 
 function toRating(row: Record<string, unknown>): Rating {
@@ -163,23 +187,26 @@ export const store = {
       db.products.push(p);
       return p;
     }
-    const { data, error } = await sb
-      .from("products")
-      .insert({
-        id: p.id,
-        projectId: p.projectId,
-        name: p.name,
-        owner_id: p.ownerId ?? null,
-        type: p.type,
-        retailPrice: p.retailPrice,
-        wholesalePrice: p.wholesalePrice,
-        minWholesaleQty: p.minWholesaleQty,
-        description: p.description,
-      })
-      .select()
-      .single();
-    if (error) throw new Error(`Supabase: تعذّرت إضافة المنتج (${error.message})`);
-    return toProduct(data as Record<string, unknown>);
+    const row: Record<string, unknown> = {
+      id: p.id,
+      projectId: p.projectId,
+      name: p.name,
+      owner_id: p.ownerId ?? null,
+      type: p.type,
+      retailPrice: p.retailPrice,
+      wholesalePrice: p.wholesalePrice,
+      minWholesaleQty: p.minWholesaleQty,
+      description: p.description,
+    };
+    if (p.imageUrl) row.image_url = p.imageUrl;
+    let res = await sb.from("products").insert(row).select().single();
+    if (res.error && p.imageUrl && String(res.error.message).includes("image_url")) {
+      // عمود الصورة غير موجود بعد (قبل تشغيل ترحيل الطلبات الوسيطة) — أعد المحاولة من دونه.
+      delete row.image_url;
+      res = await sb.from("products").insert(row).select().single();
+    }
+    if (res.error) throw new Error(`Supabase: تعذّرت إضافة المنتج (${res.error.message})`);
+    return toProduct(res.data as Record<string, unknown>);
   },
 
   async listOrders(): Promise<Order[]> {
@@ -193,29 +220,162 @@ export const store = {
     return (data as Record<string, unknown>[]).map(toOrder);
   },
 
-  async addOrder(o: Order): Promise<Order> {
+  // إنشاء الطلب بنموذج الوساطة: صف الطلب نفسه لا يحمل بيانات المشتري
+  // الحقيقية — هي في جدول order_contacts الذي لا يقرأه العارض إلا بعد
+  // موافقة الإدارة. قبل تشغيل الترحيل يُحفظ الطلب بالطريقة القديمة.
+  async addOrder(o: Order, contact?: OrderContact): Promise<Order> {
     const sb = getSupabase();
     if (!sb) {
-      db.orders.push(o);
-      return o;
+      // في الوضع التجريبي أيضاً: صف الطلب مقنّع، والبيانات الحقيقية في جهات الاتصال فقط.
+      const maskedOrder = contact ? { ...o, buyerName: "مشتري عبر المنصة", buyerPhone: undefined } : o;
+      db.orders.push(maskedOrder);
+      if (contact) db.contacts.push(contact);
+      return maskedOrder;
+    }
+    const contactsExist = await tableExists(sb, "order_contacts");
+    const masked = contactsExist && contact;
+    const orderRow: Record<string, unknown> = {
+      id: o.id,
+      code: o.code ?? null,
+      productId: o.productId,
+      buyerName: masked ? "مشتري عبر المنصة" : o.buyerName,
+      buyer_phone: masked ? null : (o.buyerPhone ?? null),
+      note: o.note ?? null,
+      qty: o.qty,
+      kind: o.kind,
+      status: o.status,
+      commission_rate: o.commissionRate ?? 0,
+      commission_status: o.commissionStatus ?? "pending",
+      createdAt: o.createdAt,
+    };
+    let res = await sb.from("orders").insert(orderRow).select().single();
+    if (res.error && /code|commission_rate|commission_status/.test(res.error.message)) {
+      // أعمدة الكود والعمولة غير موجودة بعد (قبل تشغيل الترحيل) — أعد المحاولة من دونها.
+      delete orderRow.code;
+      delete orderRow.commission_rate;
+      delete orderRow.commission_status;
+      res = await sb.from("orders").insert(orderRow).select().single();
+    }
+    const { data, error } = res;
+    if (error) throw new Error(`Supabase: تعذّرت إضافة الطلب (${error.message})`);
+    if (masked && contact) {
+      const { error: cErr } = await sb.from("order_contacts").insert({
+        order_id: o.id,
+        buyer_name: contact.buyerName,
+        buyer_phone: contact.buyerPhone,
+        address: contact.address ?? null,
+      });
+      if (cErr) throw new Error(`Supabase: تعذّر حفظ بيانات المشتري (${cErr.message})`);
+    }
+    return toOrder(data as Record<string, unknown>);
+  },
+
+  // بيانات المشتري الحقيقية لطلب — تُرجعها RLS للمشرف فقط،
+  // أو للعارض بعد موافقة الإدارة على الإفصاح.
+  async getOrderContact(orderId: string, authedSb?: SupabaseClient): Promise<OrderContact | undefined> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) return db.contacts.find((c) => c.orderId === orderId);
+    const { data, error } = await sb.from("order_contacts").select("*").eq("order_id", orderId).maybeSingle();
+    if (error) {
+      if (isMissingTableError(error)) return undefined;
+      throw new Error(`Supabase: تعذّرت قراءة بيانات المشتري (${error.message})`);
+    }
+    if (!data) return undefined;
+    const row = data as Record<string, unknown>;
+    return {
+      orderId: String(row.order_id),
+      buyerName: String(row.buyer_name),
+      buyerPhone: String(row.buyer_phone),
+      address: row.address ? String(row.address) : undefined,
+    };
+  },
+
+  async addDisclosureRequest(r: DisclosureRequest, authedSb?: SupabaseClient): Promise<DisclosureRequest> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) {
+      db.disclosures.push(r);
+      return r;
     }
     const { data, error } = await sb
-      .from("orders")
-      .insert({
-        id: o.id,
-        productId: o.productId,
-        buyerName: o.buyerName,
-        buyer_phone: o.buyerPhone ?? null,
-        note: o.note ?? null,
-        qty: o.qty,
-        kind: o.kind,
-        status: o.status,
-        createdAt: o.createdAt,
-      })
+      .from("disclosure_requests")
+      .insert({ id: r.id, order_id: r.orderId, seller_id: r.sellerId, status: r.status })
       .select()
       .single();
-    if (error) throw new Error(`Supabase: تعذّرت إضافة الطلب (${error.message})`);
-    return toOrder(data as Record<string, unknown>);
+    if (error) throw new Error(`Supabase: تعذّر إرسال طلب الإفصاح (${error.message})`);
+    return toDisclosure(data as Record<string, unknown>);
+  },
+
+  async listDisclosureRequestsByOrder(orderId: string, authedSb?: SupabaseClient): Promise<DisclosureRequest[]> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) return db.disclosures.filter((d) => d.orderId === orderId);
+    const { data, error } = await sb.from("disclosure_requests").select("*").eq("order_id", orderId);
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة طلبات الإفصاح (${error.message})`);
+    }
+    return (data as Record<string, unknown>[]).map(toDisclosure);
+  },
+
+  async listDisclosureRequestsBySeller(sellerId: string, authedSb?: SupabaseClient): Promise<DisclosureRequest[]> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) return db.disclosures.filter((d) => d.sellerId === sellerId);
+    const { data, error } = await sb.from("disclosure_requests").select("*").eq("seller_id", sellerId);
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة طلبات الإفصاح (${error.message})`);
+    }
+    return (data as Record<string, unknown>[]).map(toDisclosure);
+  },
+
+  async listAllDisclosureRequests(authedSb?: SupabaseClient): Promise<DisclosureRequest[]> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) return [...db.disclosures];
+    const { data, error } = await sb.from("disclosure_requests").select("*").order("created_at", { ascending: false });
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة طلبات الإفصاح (${error.message})`);
+    }
+    return (data as Record<string, unknown>[]).map(toDisclosure);
+  },
+
+  async updateDisclosureRequest(id: string, status: DisclosureRequest["status"], authedSb?: SupabaseClient): Promise<void> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) {
+      const d = db.disclosures.find((x) => x.id === id);
+      if (d) d.status = status;
+      return;
+    }
+    const { error } = await sb.from("disclosure_requests").update({ status }).eq("id", id);
+    if (error) throw new Error(`Supabase: تعذّر تحديث طلب الإفصاح (${error.message})`);
+  },
+
+  async updateOrderCommission(id: string, rate: number, status: NonNullable<Order["commissionStatus"]>, authedSb?: SupabaseClient): Promise<void> {
+    const sb = authedSb ?? getSupabase();
+    if (!sb) {
+      const o = db.orders.find((x) => x.id === id);
+      if (o) { o.commissionRate = rate; o.commissionStatus = status; }
+      return;
+    }
+    const { error } = await sb.from("orders").update({ commission_rate: rate, commission_status: status }).eq("id", id);
+    if (error) throw new Error(`Supabase: تعذّر تحديث العمولة (${error.message})`);
+  },
+
+  async listRatingsByProduct(productId: string): Promise<Rating[]> {
+    const sb = getSupabase();
+    if (!sb) return db.ratings.filter((r) => r.productId === productId);
+    const { data, error } = await sb.from("ratings").select("*").eq("product_id", productId);
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    }
+    return (data as Record<string, unknown>[]).map(toRating);
+  },
+
+  async getRatingSummaryByProduct(productId: string): Promise<{ avg: number; count: number }> {
+    const ratings = await this.listRatingsByProduct(productId);
+    if (ratings.length === 0) return { avg: 0, count: 0 };
+    const avg = ratings.reduce((n, r) => n + r.stars, 0) / ratings.length;
+    return { avg: Math.round(avg * 10) / 10, count: ratings.length };
   },
   async listProjectsByOwner(ownerId: string): Promise<Project[]> {
     const all = await this.listProjects();

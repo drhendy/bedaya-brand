@@ -26,6 +26,7 @@ export default function Publish() {
   const [offerType, setOfferType] = useState<"product" | "service">("service");
   const [offerDescription, setOfferDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
 
@@ -47,7 +48,7 @@ export default function Publish() {
     const projectId = data?.project?.id;
     if (!projectId) { setMessage("تم نشر مشروعك بنجاح — سيظهر في السوق لكل المستفيدين."); return; }
     const retailPrice = Number(price || 0);
-    const offerRes = await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: finalName, projectId, type: offerType, description: offerDescription.trim() || story, retailPrice, wholesalePrice: retailPrice, minWholesaleQty: 1 }) });
+    const offerRes = await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: finalName, projectId, type: offerType, description: offerDescription.trim() || story, retailPrice, wholesalePrice: retailPrice, minWholesaleQty: 1, ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}) }) });
     setMessage(offerRes.ok ? "تم نشر مشروعك ونشاطك/خدمتك بنجاح — سيظهران في السوق والرئيسية لكل المستفيدين." : "تم نشر مشروعك بنجاح، لكن لم تُضف الخدمة/المنتج — حاول إضافتها مرة أخرى.");
   }
 
@@ -94,9 +95,14 @@ export default function Publish() {
           <input type="number" min="1" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="مثلاً 500" className="block w-full border rounded px-3 py-2 mt-1" required />
         </div>
         <div>
-          <label className="font-bold">تليفون التواصل (اختياري — يظهر للناس فقط لو كتبته)</label>
+          <label className="font-bold">رابط صورة المنتج (اختياري)</label>
+          <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="الصق رابط صورة منتجك — مثلاً https://…" className="block w-full border rounded px-3 py-2 mt-1" dir="ltr" />
+          <p className="text-sm text-gray-600 mt-1">صورة المنتج تظهر في بطاقته في السوق وصفحة المشروع على طريقة المتاجر.</p>
+        </div>
+        <div>
+          <label className="font-bold">تليفون التواصل (اختياري)</label>
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="مثلاً 01xxxxxxxxx" className="block w-full border rounded px-3 py-2 mt-1" />
-          <p className="text-sm text-gray-600 mt-1">لو ما كتبتش تليفون، هنستخدم رقم تليفون حسابك لو كنت مسجله عند إنشاء الحساب، والمشتري يقدر يطلب من نموذج الطلب وتوصلك رسالته في صفحتك.</p>
+          <p className="text-sm text-gray-600 mt-1">رقمك لا يظهر علناً لأحد — يظهر للمشتري فقط بعد قبول طلبه، ويُستخدم كوسيلة تواصل عند التسليم. ولو ما كتبتش تليفون، هنستخدم رقم تليفون حسابك لو كنت مسجله.</p>
         </div>
         <div>
           <label className="flex items-center gap-2 font-bold">

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { store } from "@/lib/store";
 import { getCurrentUser, getAuthServerClient } from "@/lib/auth";
 import { deleteProjectAction, deleteProductAction, signOutAction, updatePhoneAction, updateOrderStatusAction } from "@/lib/actions";
+import RequestDisclosureButton from "@/components/RequestDisclosureButton";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -28,6 +29,15 @@ export default async function Dashboard() {
       { onConflict: "id" }
     );
   }
+  // بيانات المشتري لكل طلب — تظهر فقط بعد موافقة الإدارة على الإفصاح.
+  const orderExtras = await Promise.all(
+    myOrders.map(async (o) => ({
+      orderId: o.id,
+      contact: await store.getOrderContact(o.id, sb ?? undefined).catch(() => undefined),
+      request: (await store.listDisclosureRequestsByOrder(o.id, sb ?? undefined).catch(() => [] as never[])).slice(-1)[0],
+    }))
+  );
+  const extrasOf = (orderId: string) => orderExtras.find((x) => x.orderId === orderId);
 
   return (
     <div>
@@ -98,7 +108,8 @@ export default async function Dashboard() {
 
       <h2 className="text-2xl font-bold mt-8 mb-3">الطلبات الواصلة لي ({myOrders.length})</h2>
       <p className="text-sm text-gray-600 mb-3">
-        دي طلبات المشترين على منتجاتك — تواصل معهم على التليفون اللي سابوه في الطلب.
+        دي طلبات المشترين على منتجاتك — بيانات المشتري محفوظة لدى إدارة المنصة ولا تظهر لك إلا بعد موافقتها،
+        فاطلب الإفصاح عنها من كل طلب لتجهز وتشحن.
       </p>
       {myOrders.length === 0 ? (
         <p className="text-gray-600">لسه ما وصلك طلبات.</p>
@@ -106,11 +117,31 @@ export default async function Dashboard() {
         <div className="space-y-3">
           {myOrders.map((o) => {
             const pr = myProducts.find((p) => p.id === o.productId);
+            const unit = o.kind === "wholesale" ? (pr?.wholesalePrice ?? 0) : (pr?.retailPrice ?? 0);
+            const total = unit * o.qty;
+            const rate = o.commissionRate ?? 0;
+            const extras = extrasOf(o.id);
             return (
               <article key={o.id} className="border rounded-xl p-4">
-                <h3 className="font-bold">{pr?.name ?? o.productId}</h3>
-                <p className="text-sm mt-1">المشتري: {o.buyerName} {o.buyerPhone ? `— تليفون: ${o.buyerPhone}` : ""}</p>
-                <p className="text-sm">الكمية: {o.qty} — {o.kind === "wholesale" ? "جملة" : "تجزئة"} — الحالة: {o.status === "new" ? "طلب جديد" : o.status === "preparing" ? "تم القبول — قيد التجهيز" : o.status === "shipped" ? "تم الشحن" : o.status === "delivered" ? "تم التسليم" : "ملغي"}</p>
+                <h3 className="font-bold">{pr?.name ?? o.productId} — كود الطلب <span dir="ltr">{o.code ?? o.id}</span></h3>
+                {extras?.contact ? (
+                  <p className="text-sm mt-1">المشتري: {extras.contact.buyerName} — تليفون: <span dir="ltr">{extras.contact.buyerPhone}</span>{extras.contact.address ? ` — العنوان: ${extras.contact.address}` : ""}</p>
+                ) : (
+                  <div className="text-sm mt-1">
+                    <p>المشتري: مشتري عبر المنصة — بياناته محفوظة لدى الإدارة.</p>
+                    <div className="mt-2">
+                      {extras?.request?.status === "pending" ? (
+                        <p className="text-gray-600">طلب الإفصاح بانتظار موافقة الإدارة.</p>
+                      ) : extras?.request?.status === "rejected" ? (
+                        <p className="text-gray-600">رفضت الإدارة طلب الإفصاح عن هذا الطلب.</p>
+                      ) : (
+                        <RequestDisclosureButton orderId={o.id} />
+                      )}
+                    </div>
+                  </div>
+                )}
+                <p className="text-sm">الكمية: {o.qty} — {o.kind === "wholesale" ? "جملة" : "تجزئة"} — قيمة الطلب: {total} جنيه — الحالة: {o.status === "new" ? "طلب جديد" : o.status === "preparing" ? "تم القبول — قيد التجهيز" : o.status === "shipped" ? "تم الشحن" : o.status === "delivered" ? "تم التسليم" : "ملغي"}</p>
+                <p className="text-sm text-gray-600">عمولة المنصة على هذا الطلب: {rate}% ({Math.round((total * rate) / 100)} جنيه) — الحالة: {o.commissionStatus === "collected" ? "تم التحصيل" : o.commissionStatus === "waived" ? "معفاة" : "بانتظار التحصيل"}</p>
                 <div className="flex gap-2 mt-2 flex-wrap">
                   {o.status === "new" && (
                     <>
