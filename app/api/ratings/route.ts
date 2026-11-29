@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   if (existing.length > 0) {
     return NextResponse.json({ error: "order already rated" }, { status: 409 });
   }
-  const rating = await store.addRating({
+  let rating;
+  try {
+    rating = await store.addRating({
     id: `r${Date.now()}`,
     orderId: order.id,
     productId: String(body.productId),
@@ -29,7 +31,10 @@ export async function POST(req: Request) {
     comment: body.comment ? String(body.comment) : undefined,
     buyerName: body.buyerName ? String(body.buyerName) : undefined,
     createdAt: new Date().toISOString(),
-  });
+    });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "ratings unavailable" }, { status: 503 });
+  }
   return NextResponse.json({ rating }, { status: 201 });
 }
 

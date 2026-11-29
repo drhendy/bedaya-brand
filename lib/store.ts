@@ -75,6 +75,13 @@ function toOrder(row: Record<string, unknown>): Order {
   };
 }
 
+// جدول التقييمات قد لا يكون موجوداً بعد (قبل تشغيل migration_orders_ratings.sql)
+// فتُرجع القراءة قائمة فارغة بدلاً من كسر الصفحة.
+function isMissingTableError(error: { code?: string; message?: string }): boolean {
+  const text = `${error.code ?? ""} ${error.message ?? ""}`;
+  return text.includes("PGRST205") || text.includes("42P01") || text.includes("does not exist") || text.includes("Could not find the table");
+}
+
 function toRating(row: Record<string, unknown>): Rating {
   return {
     id: String(row.id),
@@ -288,7 +295,10 @@ export const store = {
     const sb = getSupabase();
     if (!sb) return db.ratings.filter((r) => r.orderId === orderId);
     const { data, error } = await sb.from("ratings").select("*").eq("order_id", orderId);
-    if (error) throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    }
     return (data as Record<string, unknown>[]).map(toRating);
   },
 
@@ -300,7 +310,10 @@ export const store = {
       .select("*")
       .eq("project_id", projectId)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة التقييمات (${error.message})`);
+    }
     return (data as Record<string, unknown>[]).map(toRating);
   },
 
