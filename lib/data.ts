@@ -92,6 +92,16 @@ export interface Rating {
   createdAt: string;
 }
 
+// ملف حساب مسوّق مسجل — يُنشأ تلقائياً عند التسجيل (مشغّل handle_new_user)
+// ويُحدَّث عند زيارة صاحبه لصفحته؛ يقرأه المشرف فقط من صفحة الإدارة.
+export interface Profile {
+  id: string;
+  email: string;
+  displayName: string;
+  phone?: string;
+  createdAt: string;
+}
+
 export const ORDER_STATUS_LABELS: Record<Order["status"], string> = {
   new: "طلب جديد",
   preparing: "تم القبول — قيد التجهيز",

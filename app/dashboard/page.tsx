@@ -21,13 +21,18 @@ export default async function Dashboard() {
   const allOrders = await store.listOrders();
   const myOrders = allOrders.filter((o) => myProductIds.has(o.productId));
 
-  // حفظ بيانات الملف الشخصي (للعرض مستقبلاً) — لا يوقف الصفحة لو فشل.
+  // حفظ بيانات الملف الشخصي (للعرض في الإدارة) — لا يوقف الصفحة لو فشل.
+  // قبل تشغيل migration_profiles.sql قد لا يوجد عمود phone، فيُعاد الحفظ بدونه.
   const sb = getAuthServerClient();
   if (sb) {
-    await sb.from("profiles").upsert(
-      { id: user.id, email: user.email ?? "", display_name: user.user_metadata?.display_name ?? "" },
-      { onConflict: "id" }
-    );
+    const profileRow = { id: user.id, email: user.email ?? "", display_name: user.user_metadata?.display_name ?? "", phone: user.user_metadata?.phone ?? null };
+    const { error } = await sb.from("profiles").upsert(profileRow, { onConflict: "id" });
+    if (error) {
+      await sb.from("profiles").upsert(
+        { id: user.id, email: user.email ?? "", display_name: user.user_metadata?.display_name ?? "" },
+        { onConflict: "id" }
+      );
+    }
   }
   // بيانات المشتري لكل طلب — تظهر فقط بعد موافقة الإدارة على الإفصاح.
   const orderExtras = await Promise.all(

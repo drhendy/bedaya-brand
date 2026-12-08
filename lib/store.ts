@@ -7,7 +7,7 @@
 //   مزروع من lib/data — نفس أشكال البيانات المُرجعة تماماً.
 // لا مفاتيح ولا روابط حقيقية مخترعة هنا.
 
-import { PRODUCTS, PROJECTS, type DisclosureRequest, type Order, type OrderContact, type Product, type Project, type Rating } from "./data";
+import { PRODUCTS, PROJECTS, type DisclosureRequest, type Order, type OrderContact, type Product, type Profile, type Project, type Rating } from "./data";
 import { getSupabase, supabaseConfigured } from "./supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -104,6 +104,16 @@ async function tableExists(sb: SupabaseClient, table: string): Promise<boolean> 
   const { error } = await sb.from(table).select("*").limit(1);
   if (!error) return true;
   return !isMissingTableError(error);
+}
+
+function toProfile(row: Record<string, unknown>): Profile {
+  return {
+    id: String(row.id),
+    email: String(row.email ?? ""),
+    displayName: String(row.display_name ?? ""),
+    phone: row.phone ? String(row.phone) : undefined,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+  };
 }
 
 function toRating(row: Record<string, unknown>): Rating {
@@ -385,6 +395,20 @@ export const store = {
   async listProductsByOwner(ownerId: string): Promise<Product[]> {
     const all = await this.listProducts();
     return all.filter((p) => p.ownerId === ownerId);
+  },
+
+  // حسابات المسوقين المسجلة — تُقرأ من جدول profiles.
+  // قبل تشغيل migration_profiles.sql قد يكون الجدول بلا صفوف
+  // (أو بلا عمود phone) فتُرجع قائمة فارغة بدلاً من كسر الصفحة.
+  async listProfiles(): Promise<Profile[]> {
+    const sb = getSupabase();
+    if (!sb) return [];
+    const { data, error } = await sb.from("profiles").select("*").order("created_at", { ascending: false });
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(`Supabase: تعذّرت قراءة الحسابات (${error.message})`);
+    }
+    return (data as Record<string, unknown>[]).map(toProfile);
   },
 
   /** حذف مشروع — يتم بعميل المستخدم المصدّق، وسياسات RLS تسمح به

@@ -17,6 +17,7 @@ export default async function Admin() {
   const projects = await store.listProjects();
   const products = await store.listProducts();
   const orders = await store.listOrders();
+  const profiles = await store.listProfiles();
   const sb = getAuthServerClient();
   const disclosureRequests = await store.listAllDisclosureRequests(sb ?? undefined);
   const orderContacts = await Promise.all(
@@ -37,7 +38,48 @@ export default async function Admin() {
         صفحة المشرف فقط — {admin.email}. من هنا تحذف أي مشروع أو منتج لا يتناسب مع سياسة المنصة،
         ولا تظهر هذه الصفحة لأي مستخدم آخر.
       </p>
-      <p className="mt-2 text-sm">إجمالي: {projects.length} مشروع — {products.length} منتج وخدمة.</p>
+      <p className="mt-2 text-sm">إجمالي: {projects.length} مشروع — {products.length} منتج وخدمة — {profiles.length} حساب مسجّل.</p>
+
+      <h2 className="text-2xl font-bold mt-8 mb-3">حسابات المسوقين المسجلة ({profiles.length})</h2>
+      <p className="text-sm text-gray-600 mb-3">كل حساب مسجل في المنصة مع إعلاناته (مشروعاته ومنتجاته) والطلبات الواصلة له وقيمة مبيعاته.</p>
+      {profiles.length === 0 ? (
+        <p className="text-gray-600">لا توجد حسابات مسجلة ظاهرة بعد — شغّل ترحيل <code dir="ltr">supabase/migration_profiles.sql</code> مرة واحدة في Supabase لتظهر الحسابات المسجلة هنا تلقائياً عند التسجيل.</p>
+      ) : (
+        <div className="space-y-3">
+          {profiles.map((prof) => {
+            const sellerProjects = projects.filter((p) => p.ownerId === prof.id);
+            const sellerProducts = products.filter((pr) => pr.ownerId === prof.id);
+            const sellerProductIds = new Set(sellerProducts.map((pr) => pr.id));
+            const sellerOrders = orders.filter((o) => sellerProductIds.has(o.productId));
+            const sellerSales = sellerOrders.reduce((n, o) => n + orderValue(o), 0);
+            return (
+              <article key={prof.id} className="border rounded-xl p-4">
+                <p className="font-bold">{prof.displayName || prof.email}</p>
+                <p className="text-sm text-gray-600" dir="ltr">{prof.email}</p>
+                <p className="text-sm text-gray-600">
+                  {prof.phone ? `التليفون: ${prof.phone} — ` : ""}مسجل منذ: {prof.createdAt.slice(0, 10)}
+                </p>
+                <p className="text-sm mt-2">
+                  {sellerProjects.length} مشروع — {sellerProducts.length} منتج وخدمة — {sellerOrders.length} طلب واصل — قيمة المبيعات: {sellerSales} جنيه
+                </p>
+                {sellerProjects.length === 0 && sellerProducts.length === 0 ? (
+                  <p className="text-sm text-gray-600 mt-2">لم ينشر إعلانات بعد.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1">
+                    {sellerProjects.map((sp) => (
+                      <li key={sp.id} className="text-sm">
+                        📣 <Link href={`/projects/${sp.id}`} className="text-brand-green underline">{sp.name}</Link>
+                        {" — "}
+                        {products.filter((pr) => pr.projectId === sp.id).map((pr) => `${pr.name} (${pr.retailPrice} جنيه)`).join("، ") || "بلا منتجات"}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <h2 className="text-2xl font-bold mt-8 mb-3">كل المشروعات</h2>
       <div className="space-y-3">
